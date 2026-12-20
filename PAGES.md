@@ -24,6 +24,7 @@ http://localhost:3000/admin
 http://localhost:3000/atelier-verde-demo
 http://localhost:3000/morning-theory-demo
 http://localhost:3000/vesper-wine-bar-demo
+http://localhost:3000/linden-stone-demo
 ```
 
 ## Demo menu pages
@@ -35,9 +36,11 @@ http://localhost:3000/morning-theory-demo/spring-breakfast
 http://localhost:3000/morning-theory-demo/weekend-specials
 http://localhost:3000/vesper-wine-bar-demo/autumn-tasting
 http://localhost:3000/vesper-wine-bar-demo/summer-evenings
+http://localhost:3000/linden-stone-demo/trattoria-classics
+http://localhost:3000/linden-stone-demo/aperitivo-dolci
 ```
 
-These demo URLs require MongoDB and the data from `node scripts/seed-demo.mjs`.
+These demo URLs require MongoDB and the data from `node scripts/seed-demo.mjs`. Use `node scripts/seed-demo.mjs --refresh` to update the existing demo venues and migrate the former test restaurant and menu.
 
 ## Dynamic page patterns
 
