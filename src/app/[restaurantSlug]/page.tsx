@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, Clock3, Mail, MapPin, Phone } from "lucide-react";
-import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { RestaurantSkeleton } from "@/components/ui/GuestSkeletons";
 
 type Restaurant = {
   _id: string;
@@ -20,37 +20,38 @@ type Restaurant = {
   status: string;
 };
 type Menu = { _id: string; name: string; slug: string; description?: string; coverImage?: string; isActive: boolean };
+type RestaurantResult = { slug: string; restaurant: Restaurant | null; menus: Menu[]; error: string };
 
 export default function RestaurantPage() {
   const slug = useParams().restaurantSlug as string;
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
-  const [menus, setMenus] = useState<Menu[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<RestaurantResult | null>(null);
 
   useEffect(() => {
     if (!slug) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
       try {
-        const response = await fetch(`/api/restaurants/slug/${slug}`);
+        const response = await fetch(`/api/restaurants/slug/${slug}`, { signal });
         if (!response.ok) throw new Error("This restaurant could not be found.");
         const data = await response.json();
         if (data.restaurant.status !== "active") throw new Error("This restaurant is not currently available.");
-        setRestaurant(data.restaurant);
-        const menuResponse = await fetch(`/api/menu?restaurant=${data.restaurant._id}`);
+        const menuResponse = await fetch(`/api/menu?restaurant=${data.restaurant._id}`, { signal });
+        let menus: Menu[] = [];
         if (menuResponse.ok) {
           const result = await menuResponse.json();
-          setMenus((result.menus || []).filter((menu: Menu) => menu.isActive));
+          menus = (result.menus || []).filter((menu: Menu) => menu.isActive);
         }
+        if (!signal.aborted) setResult({ slug, restaurant: data.restaurant, menus, error: "" });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not load restaurant.");
-      } finally {
-        setLoading(false);
+        if (!signal.aborted) setResult({ slug, restaurant: null, menus: [], error: err instanceof Error ? err.message : "Could not load restaurant." });
       }
     })();
+    return () => controller.abort();
   }, [slug]);
 
-  if (loading) return <LoadingSpinner fullScreen text="Loading restaurant..." />;
+  if (result?.slug !== slug) return <RestaurantSkeleton />;
+  const { restaurant, menus, error } = result;
   if (error || !restaurant) return <div className="venue-page__error"><h1>Restaurant unavailable</h1><p>{error}</p></div>;
 
   const today = new Date().toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();

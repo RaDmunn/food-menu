@@ -11,7 +11,7 @@ import {
   AlertTriangle,
   X,
 } from "lucide-react";
-import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { MenuSkeleton } from "@/components/ui/GuestSkeletons";
 import Image from "next/image";
 
 interface MenuItem {
@@ -68,12 +68,12 @@ interface Menu {
   isActive: boolean;
 }
 
+type MenuResult = { route: string; menu: Menu | null; error: string | null };
+
 export default function MenuPage() {
   const params = useParams();
   const router = useRouter();
-  const [menu, setMenu] = useState<Menu | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<MenuResult | null>(null);
   const [activeSection, setActiveSection] = useState<string>("");
   const [selectedPhoto, setSelectedPhoto] = useState<{ src: string; alt: string } | null>(null);
   const photoTrigger = useRef<HTMLButtonElement | null>(null);
@@ -81,15 +81,18 @@ export default function MenuPage() {
 
   const restaurantSlug = params.restaurantSlug as string;
   const menuSlug = params.menuSlug as string;
+  const route = `${restaurantSlug}/${menuSlug}`;
 
   useEffect(() => {
+    if (!restaurantSlug || !menuSlug) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setSelectedPhoto(null);
     const fetchMenu = async () => {
       try {
-        setLoading(true);
-
         // Сначала получаем ресторан по slug
         const restaurantResponse = await fetch(
-          `/api/restaurants/slug/${restaurantSlug}`
+          `/api/restaurants/slug/${restaurantSlug}`, { signal }
         );
         if (!restaurantResponse.ok) {
           throw new Error("Restaurant not found");
@@ -103,7 +106,7 @@ export default function MenuPage() {
 
         // Затем получаем меню по slug
         const menuResponse = await fetch(
-          `/api/menu/slug/${restaurantData.restaurant._id}/${menuSlug}`
+          `/api/menu/slug/${restaurantData.restaurant._id}/${menuSlug}`, { signal }
         );
         if (!menuResponse.ok) {
           throw new Error("Menu not found");
@@ -115,26 +118,22 @@ export default function MenuPage() {
           throw new Error("Menu not available");
         }
 
-        setMenu(menuData.menu);
+        if (signal.aborted) return;
+        setResult({ route, menu: menuData.menu, error: null });
 
         // Устанавливаем первую активную секцию
         const firstActiveSection = menuData.menu.sections.find(
           (section: MenuSection) => section.isActive
         );
-        if (firstActiveSection) {
-          setActiveSection(firstActiveSection.name);
-        }
+        setActiveSection(firstActiveSection?.name ?? "");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load menu");
-      } finally {
-        setLoading(false);
+        if (!signal.aborted) setResult({ route, menu: null, error: err instanceof Error ? err.message : "Failed to load menu" });
       }
     };
 
-    if (restaurantSlug && menuSlug) {
-      fetchMenu();
-    }
-  }, [restaurantSlug, menuSlug]);
+    fetchMenu();
+    return () => controller.abort();
+  }, [restaurantSlug, menuSlug, route]);
 
   useEffect(() => {
     if (!selectedPhoto) return;
@@ -216,9 +215,8 @@ export default function MenuPage() {
     catch { return `${price.toFixed(2)} ${currency}`; }
   };
 
-  if (loading) {
-    return <LoadingSpinner fullScreen text="Loading menu..." />;
-  }
+  if (result?.route !== route) return <MenuSkeleton />;
+  const { menu, error } = result;
 
   if (error || !menu) {
     return (

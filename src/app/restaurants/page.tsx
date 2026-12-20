@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import Header from "@/components/main-page/Header";
 import Footer from "@/components/main-page/Footer";
+import { RestaurantDirectorySkeleton } from "@/components/ui/GuestSkeletons";
 
 type Restaurant = {
   _id: string;
@@ -40,7 +41,7 @@ export default function RestaurantsPage() {
       <p>Open a restaurant to explore its current menus and dishes.</p>
     </div>
     <div className="container restaurant-directory__content">
-      {loading && <p className="restaurant-directory__message">Loading restaurants…</p>}
+      {loading && <RestaurantDirectorySkeleton />}
       {error && <p className="restaurant-directory__message" role="alert">{error}</p>}
       {!loading && !error && !restaurants.length && <p className="restaurant-directory__message">No restaurants are available yet.</p>}
       {!!restaurants.length && <div className="restaurant-directory__grid">{restaurants.map((restaurant) => <Link key={restaurant._id} href={`/${restaurant.slug}`} className="restaurant-directory__card">
